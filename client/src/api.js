@@ -66,13 +66,18 @@ export const api = {
   async listItems() {
     const { data, error } = await supabase
       .from('items')
-      .select('*, profiles(full_name)')
+      .select('*, profiles(full_name), claims(user_id, profiles(full_name, admission_no))')
       .order('created_at', { ascending: false })
     if (error) throw new Error(error.message)
     return data.map((i) => ({
       id: i.id, userId: i.user_id, posterName: i.profiles?.full_name || 'Unknown',
       type: i.type, title: i.title, description: i.description, location: i.location,
       imageUrl: i.image_url, status: i.status, createdAt: new Date(i.created_at).getTime(),
+      claims: (i.claims || []).map((c) => ({
+        userId: c.user_id,
+        name: c.profiles?.full_name || 'Unknown',
+        admissionNo: c.profiles?.admission_no || '',
+      })),
     }))
   },
 
@@ -90,6 +95,12 @@ export const api = {
       user_id: user.id, type, title, description, location, image_url: imageUrl,
     })
     if (error) throw new Error(error.message)
+  },
+
+  async claimItem(itemId, userId) {
+    const { error } = await supabase.from('claims').insert({ item_id: itemId, user_id: userId })
+    // code 23505 = already claimed, which is fine
+    if (error && error.code !== '23505') throw new Error('Could not send your claim: ' + error.message)
   },
 
   async resolveItem(id) {
