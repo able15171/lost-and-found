@@ -6,6 +6,7 @@ export default function PostForm({ user, onClose, onPosted }) {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
@@ -21,17 +22,20 @@ export default function PostForm({ user, onClose, onPosted }) {
 
   async function submit(e) {
     e.preventDefault()
+    if (busy) return
+    setBusy(true)
     setError('')
     try {
       await api.createItem(user, { ...form, imageFile: file })
       onPosted()
     } catch (err) {
       setError(err.message)
+      setBusy(false)
     }
   }
 
   return (
-    <div className="overlay" onClick={onClose}>
+    <div className="overlay" onClick={busy ? undefined : onClose}>
       <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <h2>Post an item</h2>
         <div className="seg">
@@ -62,8 +66,10 @@ export default function PostForm({ user, onClose, onPosted }) {
           {preview && <img className="preview" src={preview} alt="Selected item preview" />}
         </div>
         <div className="actions">
-          <button className="btn" type="submit">Post</button>
-          <button className="btn ghost" type="button" onClick={onClose}>Cancel</button>
+          <button className="btn" type="submit" disabled={busy}>
+            {busy ? 'Posting...' : 'Post'}
+          </button>
+          <button className="btn ghost" type="button" onClick={onClose} disabled={busy}>Cancel</button>
         </div>
       </form>
     </div>
