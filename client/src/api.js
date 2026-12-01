@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 // Supabase logs in with email, so each admission number is turned into a
 // hidden email. Students never see it.
 const toEmail = (adm) =>
-  adm.trim().toLowerCase().replace(/[^a-z0-9]/g, '-') + '@students.example.com'
+    adm.trim().toLowerCase().replace(/[^a-z0-9]/g, '-') + '@students.lostandfound.app'
 
 async function getProfile(id) {
   const { data, error } = await supabase.from('profiles').select('*').eq('id', id).single()
