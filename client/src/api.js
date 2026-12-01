@@ -3,7 +3,23 @@ import { supabase } from './supabase'
 // Supabase logs in with email, so each admission number is turned into a
 // hidden email. Students never see it.
 const toEmail = (adm) =>
-    adm.trim().toLowerCase().replace(/[^a-z0-9]/g, '-') + '@students.lostandfound.app'
+  adm.trim().toLowerCase().replace(/[^a-z0-9]/g, '-') + '@students.lostandfound.app'
+
+// Shrinks big phone photos so uploads work on slow networks
+async function compressImage(file, maxSize = 1280, quality = 0.8) {
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', quality))
+    return blob || file
+  } catch {
+    return file
+  }
+}
 
 async function getProfile(id) {
   const { data, error } = await supabase.from('profiles').select('*').eq('id', id).single()
@@ -63,10 +79,10 @@ export const api = {
   async createItem(user, { type, title, description, location, imageFile }) {
     let imageUrl = null
     if (imageFile) {
-      const ext = imageFile.type === 'image/png' ? 'png' : 'jpg'
-      const path = `${user.id}/${Date.now()}.${ext}`
+      const blob = await compressImage(imageFile)
+      const path = `${user.id}/${Date.now()}.jpg`
       const { error: upErr } = await supabase.storage
-        .from('item-images').upload(path, imageFile, { contentType: imageFile.type })
+        .from('item-images').upload(path, blob, { contentType: 'image/jpeg' })
       if (upErr) throw new Error('Image upload failed: ' + upErr.message)
       imageUrl = supabase.storage.from('item-images').getPublicUrl(path).data.publicUrl
     }
