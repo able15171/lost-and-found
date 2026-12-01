@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { api } from '../api'
+
 function timeAgo(ts) {
   const m = Math.floor((Date.now() - ts) / 60000)
   if (m < 1) return 'Just now'
@@ -10,6 +13,27 @@ function timeAgo(ts) {
 export default function ItemCard({ item, user, onResolve, onDelete }) {
   const isOwner = item.userId === user.id
   const isAdmin = user.role === 'admin'
+  const claims = item.claims || []
+  const [claimed, setClaimed] = useState(claims.some((c) => c.userId === user.id))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  async function claim() {
+    if (busy || claimed) return
+    setBusy(true)
+    setErr('')
+    try {
+      await api.claimItem(item.id, user.id)
+      setClaimed(true)
+    } catch (e) {
+      setErr(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const showClaim = !isAdmin && !isOwner && item.status === 'open'
+
   return (
     <article className={'card' + (item.status === 'resolved' ? ' done' : '')}>
       <div className="photo">
@@ -24,15 +48,29 @@ export default function ItemCard({ item, user, onResolve, onDelete }) {
         {item.description && <p>{item.description}</p>}
         <span className="meta">Posted by {item.posterName}</span>
         {item.status === 'resolved' && <span className="meta"><b>Returned to owner</b></span>}
-        {(isOwner || isAdmin) && (
-          <div className="actions">
-            {isOwner && item.status === 'open' &&
-              <button className="btn ghost small" onClick={onResolve}>Mark returned</button>}
+
+        {isAdmin && claims.length > 0 && (
+          <span className="meta">
+            <b>Claims ({claims.length}):</b>{' '}
+            {claims.map((c) => `${c.name} (${c.admissionNo})`).join(', ')}
+          </span>
+        )}
+
+        {err && <div className="error" role="alert">{err}</div>}
+
+        <div className="actions">
+          {showClaim && (
+            <button className="btn small" onClick={claim} disabled={busy || claimed}>
+              {claimed ? 'Claim sent' : busy ? 'Sending...' : 'Claim'}
+            </button>
+          )}
+          {(isAdmin || isOwner) && item.status === 'open' &&
+            <button className="btn ghost small" onClick={onResolve}>Mark returned</button>}
+          {(isAdmin || isOwner) &&
             <button className="btn danger small" onClick={onDelete}>
               {isAdmin && !isOwner ? 'Remove (admin)' : 'Delete'}
-            </button>
-          </div>
-        )}
+            </button>}
+        </div>
       </div>
     </article>
   )
