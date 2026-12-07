@@ -2,21 +2,41 @@ import { useState } from 'react'
 import { api } from '../api'
 
 export default function AuthPage({ onAuth }) {
-  const [mode, setMode] = useState('login')
-  const [form, setForm] = useState({ admissionNo: '', fullName: '', password: '' })
+  const [mode, setMode] = useState('login') // login | signup | forgot
+  const [form, setForm] = useState({ admissionNo: '', fullName: '', email: '', password: '' })
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+
+  function switchMode(next) {
+    setMode(next)
+    setError('')
+    setNotice('')
+  }
 
   async function submit(e) {
     e.preventDefault()
     setError('')
+    setNotice('')
     try {
+      if (mode === 'forgot') {
+        await api.requestPasswordReset(form.email)
+        setNotice('If that email is registered, a reset link has been sent. Check your inbox and spam folder.')
+        return
+      }
       const user = mode === 'login' ? await api.login(form) : await api.signup(form)
       onAuth(user)
     } catch (err) {
       setError(err.message)
     }
+  }
+
+  const titles = { login: 'Welcome back', signup: 'Create your account', forgot: 'Reset your password' }
+  const subs = {
+    login: 'Log in with your email and password.',
+    signup: 'Use your admission number, full name and a real email.',
+    forgot: 'Enter your email and we will send you a reset link.',
   }
 
   return (
@@ -28,18 +48,19 @@ export default function AuthPage({ onAuth }) {
 
       <section className="auth-panel">
         <div className="auth-card">
-          <h2>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
-          <p className="sub">
-            {mode === 'login' ? 'Log in with your admission number.' : 'Use your admission number and full name.'}
-          </p>
+          <h2>{titles[mode]}</h2>
+          <p className="sub">{subs[mode]}</p>
           {error && <div className="error" role="alert">{error}</div>}
+          {notice && <div className="sub" role="status">{notice}</div>}
 
           <form onSubmit={submit}>
-            <div className="field">
-              <label htmlFor="adm">Admission number</label>
-              <input id="adm" placeholder="CIT/00003/023" value={form.admissionNo}
-                onChange={set('admissionNo')} required />
-            </div>
+            {mode === 'signup' && (
+              <div className="field">
+                <label htmlFor="adm">Admission number</label>
+                <input id="adm" placeholder="CIT/00003/023" value={form.admissionNo}
+                  onChange={set('admissionNo')} required />
+              </div>
+            )}
             {mode === 'signup' && (
               <div className="field">
                 <label htmlFor="name">Full name</label>
@@ -47,18 +68,30 @@ export default function AuthPage({ onAuth }) {
               </div>
             )}
             <div className="field">
-              <label htmlFor="pw">Password</label>
-              <input id="pw" type="password" minLength={6} value={form.password}
-                onChange={set('password')} required />
+              <label htmlFor="email">Email</label>
+              <input id="email" type="email" value={form.email}
+                onChange={set('email')} required />
             </div>
+            {mode !== 'forgot' && (
+              <div className="field">
+                <label htmlFor="pw">Password</label>
+                <input id="pw" type="password" minLength={6} value={form.password}
+                  onChange={set('password')} required />
+              </div>
+            )}
             <button className="btn wide" type="submit">
-              {mode === 'login' ? 'Log in' : 'Sign up'}
+              {mode === 'login' ? 'Log in' : mode === 'signup' ? 'Sign up' : 'Send reset link'}
             </button>
           </form>
 
+          {mode === 'login' && (
+            <div className="switch">
+              <button onClick={() => switchMode('forgot')}>Forgot password?</button>
+            </div>
+          )}
           <div className="switch">
             {mode === 'login' ? 'New here? ' : 'Already registered? '}
-            <button onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError('') }}>
+            <button onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}>
               {mode === 'login' ? 'Create an account' : 'Log in'}
             </button>
           </div>
