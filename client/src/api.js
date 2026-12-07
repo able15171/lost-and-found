@@ -1,10 +1,5 @@
 import { supabase } from './supabase'
 
-// Supabase logs in with email, so each admission number is turned into a
-// hidden email. Students never see it.
-const toEmail = (adm) =>
-  adm.trim().toLowerCase().replace(/[^a-z0-9]/g, '-') + '@students.example.com'
-
 async function getProfile(id) {
   const { data, error } = await supabase.from('profiles').select('*').eq('id', id).single()
   if (error) throw new Error('Could not load your profile.')
@@ -18,12 +13,14 @@ export const api = {
     try { return await getProfile(data.session.user.id) } catch { return null }
   },
 
-  async signup({ admissionNo, fullName, password }) {
+  async signup({ admissionNo, fullName, email, password }) {
     const adm = admissionNo.trim().toUpperCase()
-    const { data, error } = await supabase.auth.signUp({ email: toEmail(adm), password })
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim().toLowerCase(), password,
+    })
     if (error) {
       if (/registered|exists/i.test(error.message))
-        throw new Error('That admission number is already registered.')
+        throw new Error('That email is already registered.')
       throw new Error(error.message)
     }
     if (!data.session)
@@ -35,12 +32,25 @@ export const api = {
     return getProfile(data.user.id)
   },
 
-  async login({ admissionNo, password }) {
+  async login({ email, password }) {
     const { data, error } = await supabase.auth.signInWithPassword({
-      email: toEmail(admissionNo), password,
+      email: email.trim().toLowerCase(), password,
     })
-    if (error) throw new Error('Admission number or password is incorrect.')
+    if (error) throw new Error('Email or password is incorrect.')
     return getProfile(data.user.id)
+  },
+
+  async requestPasswordReset(email) {
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      email.trim().toLowerCase(),
+      { redirectTo: window.location.origin }
+    )
+    if (error) throw new Error(error.message)
+  },
+
+  async updatePassword(newPassword) {
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (error) throw new Error(error.message)
   },
 
   async logout() {
